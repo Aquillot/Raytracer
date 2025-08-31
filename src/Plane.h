@@ -17,20 +17,20 @@ public:
     Vec3 const & normal() const { return m_normal; }
     Vec3 project( Vec3 const & p ) const {
         Vec3 result;
-        //TODO completer
+
         return result;
     }
     float squareDistance( Vec3 const & p ) const { return (project(p) - p).squareLength(); }
     float distance( Vec3 const & p ) const { return sqrt( squareDistance(p) ); }
     bool isParallelTo( Line const & L ) const {
         bool result;
-        //TODO completer
+
         return result;
     }
     Vec3 getIntersectionPoint( Line const & L ) const {
         // you should check first that the line is not parallel to the plane!
         Vec3 result;
-        //TODO completer
+
         return result;
     }
 };

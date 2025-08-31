@@ -21,6 +21,7 @@
 #include <string>
 #include <cstdio>
 #include <cstdlib>
+#include <chrono>
 
 #include <algorithm>
 #include "src/Vec3.h"
@@ -72,6 +73,7 @@ void printUsage () {
          << " <drag>+<left button>: rotate model" << endl
          << " <drag>+<right button>: move model" << endl
          << " <drag>+<middle button>: zoom" << endl
+         << " + : Change scene " << endl
          << " q, <esc>: Quit" << endl << endl;
 }
 
@@ -165,42 +167,94 @@ void idle () {
     glutPostRedisplay ();
 }
 
+void displayProgressBar(float progress) {
+    int barWidth = 50; // Largeur de la barre
+    std::cout << "[";
+    int pos = barWidth * progress; // Position de la barre remplie
+    for (int i = 0; i < barWidth; ++i) {
+        if (i < pos) std::cout << "="; // Partie remplie
+        else if (i == pos) std::cout << ">"; // Flèche de progression
+        else std::cout << " "; // Partie vide
+    }
+    std::cout << "] " << int(progress * 100.0) << " %\r"; // Pourcentage
+    std::cout.flush(); // Mise à jour en temps réel
+}
 
 void ray_trace_from_camera() {
-    int w = glutGet(GLUT_WINDOW_WIDTH)  ,   h = glutGet(GLUT_WINDOW_HEIGHT);
+    // Début de la mesure de temps
+    auto start_time = std::chrono::high_resolution_clock::now();
+
+    int w = glutGet(GLUT_WINDOW_WIDTH), h = glutGet(GLUT_WINDOW_HEIGHT);
     std::cout << "Ray tracing a " << w << " x " << h << " image" << std::endl;
     camera.apply();
-    Vec3 pos , dir;
-    //    unsigned int nsamples = 100;
+    Vec3 pos, dir;
     unsigned int nsamples = 50;
-    std::vector< Vec3 > image( w*h , Vec3(0,0,0) );
-    for (int y=0; y<h; y++){
-        for (int x=0; x<w; x++) {
-            for( unsigned int s = 0 ; s < nsamples ; ++s ) {
-                float u = ((float)(x) + (float)(rand())/(float)(RAND_MAX)) / w;
-                float v = ((float)(y) + (float)(rand())/(float)(RAND_MAX)) / h;
-                // this is a random uv that belongs to the pixel xy.
-                screen_space_to_world_space_ray(u,v,pos,dir);
-                Vec3 color = scenes[selected_scene].rayTrace( Ray(pos , dir));
-                image[x + y*w] += color;
+    std::vector<Vec3> image(w * h, Vec3(0, 0, 0));
+    unsigned int totalPixels = w * h;
+    unsigned int pixelsProcessed = 0;
+
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            for (unsigned int s = 0; s < nsamples; ++s) {
+                float u = ((float)(x) + (float)(rand()) / (float)(RAND_MAX)) / w;
+                float v = ((float)(y) + (float)(rand()) / (float)(RAND_MAX)) / h;
+                screen_space_to_world_space_ray(u, v, pos, dir);
+                Vec3 color = scenes[selected_scene].rayTrace(Ray(pos, dir));
+                image[x + y * w] += color;
             }
-            image[x + y*w] /= nsamples;
+            image[x + y * w] /= nsamples;
+            pixelsProcessed++;
+
+            if (pixelsProcessed % (totalPixels / 100) == 0) {
+                int progress = (pixelsProcessed * 100) / totalPixels;
+                displayProgressBar(float(pixelsProcessed) / totalPixels);
+
+
+                if (progress % 10 == 0) {
+                    std::string filename = "./rendu_intermediaire.ppm";
+                    std::ofstream f(filename.c_str(), std::ios::binary);
+                    if (!f.fail()) {
+                        f << "P3" << std::endl << w << " " << h << std::endl << 255 << std::endl;
+                        for (int i = 0; i < w * h; i++) {
+                            f << (int)(255.f * std::min<float>(1.f, image[i][0])) << " "
+                              << (int)(255.f * std::min<float>(1.f, image[i][1])) << " "
+                              << (int)(255.f * std::min<float>(1.f, image[i][2])) << " ";
+                        }
+                        f << std::endl;
+                        f.close();
+
+                    }
+                }
+            }
         }
     }
-    std::cout << "\tDone" << std::endl;
 
-    std::string filename = "./rendu.ppm";
-    ofstream f(filename.c_str(), ios::binary);
+    std::cout << "\n\tRay tracing completed." << std::endl;
+
+    std::string filename = "./rendu_final.ppm";
+    std::ofstream f(filename.c_str(), std::ios::binary);
     if (f.fail()) {
-        cout << "Could not open file: " << filename << endl;
+        std::cout << "Could not open file: " << filename << std::endl;
         return;
     }
     f << "P3" << std::endl << w << " " << h << std::endl << 255 << std::endl;
-    for (int i=0; i<w*h; i++)
-        f << (int)(255.f*std::min<float>(1.f,image[i][0])) << " " << (int)(255.f*std::min<float>(1.f,image[i][1])) << " " << (int)(255.f*std::min<float>(1.f,image[i][2])) << " ";
+    for (int i = 0; i < w * h; i++) {
+        f << (int)(255.f * std::min<float>(1.f, image[i][0])) << " "
+          << (int)(255.f * std::min<float>(1.f, image[i][1])) << " "
+          << (int)(255.f * std::min<float>(1.f, image[i][2])) << " ";
+    }
     f << std::endl;
     f.close();
+    std::cout << "\tFinal image saved as " << filename << std::endl;
+
+    auto end_time = std::chrono::high_resolution_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::seconds>(end_time - start_time);
+
+    // Affichage du temps de compilation
+    std::cout << "\tTotal execution time: " << duration.count() << " seconds." << std::endl;
+
 }
+
 
 
 void key (unsigned char keyPressed, int x, int y) {
@@ -320,12 +374,13 @@ int main (int argc, char ** argv) {
 
     camera.move(0., 0., -3.1);
     selected_scene=0;
-    scenes.resize(5);
-    scenes[0].setup_mult_sphere();
+    scenes.resize(6);
+    scenes[0].setup_sphere_infini();
     scenes[1].setup_single_square();
     scenes[2].setup_cornell_box();
     scenes[3].setup_mesh_triangle();
     scenes[4].loadOff();
+    scenes[5].setup_cornell_box_version_mesh();
 
     glutMainLoop ();
     return EXIT_SUCCESS;

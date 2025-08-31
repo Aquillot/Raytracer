@@ -5,49 +5,25 @@
 void Mesh::loadOFF (const std::string & filename) {
     std::ifstream in(filename.c_str());
     if (!in) {
-        std::cerr << "Erreur : Impossible d'ouvrir le fichier " << filename << std::endl;
+        std::cerr << "Error : Impossible to open the file" << filename << std::endl;
         exit(EXIT_FAILURE);
     }
 
     std::string offString;
     unsigned int sizeV, sizeT, tmp;
-
-    // Lire l'en-tête et les tailles
-    in >> offString;
-    if (offString != "OFF") {
-        std::cerr << "Erreur : Le fichier " << filename << " n'est pas au format OFF." << std::endl;
-        exit(EXIT_FAILURE);
-    }
-
-    in >> sizeV >> sizeT >> tmp;
-    std::cout << "Chargement OFF : " << sizeV << " sommets, " << sizeT << " triangles." << std::endl;
-
-    // Allouer la mémoire
-    vertices.resize(sizeV);
-    triangles.resize(sizeT);
-
-    // Lire les positions des sommets
-    for (unsigned int i = 0; i < sizeV; i++) {
-        in >> vertices[i].position[0] >> vertices[i].position[1] >> vertices[i].position[2];
-        std::cout << "Sommet " << i << " : (" << vertices[i].position[0] << ", " << vertices[i].position[1] << ", " << vertices[i].position[2] << ")" << std::endl;
-    }
-
-    // Lire les indices des triangles
+    in >> offString >> sizeV >> sizeT >> tmp;
+    vertices.resize (sizeV);
+    triangles.resize (sizeT);
+    for (unsigned int i = 0; i < sizeV; i++)
+        in >> vertices[i].position;
     int s;
     for (unsigned int i = 0; i < sizeT; i++) {
-        in >> s; // Nombre de sommets pour cette face (doit être 3 pour un triangle)
-        if (s != 3) {
-            std::cerr << "Erreur : Face non triangulaire détectée !" << std::endl;
-            exit(EXIT_FAILURE);
-        }
-        in >> triangles[i].v[0] >> triangles[i].v[1] >> triangles[i].v[2];
-        std::cout << "Triangle " << i << " : " << triangles[i].v[0] << ", " << triangles[i].v[1] << ", " << triangles[i].v[2] << std::endl;
+        in >> s;
+        for (unsigned int j = 0; j < 3; j++)
+            in >> triangles[i].v[j];
     }
-
-    in.close();
-    std::cout << "Fichier OFF chargé avec succès !" << std::endl;
+    in.close ();
 }
-
 
 void Mesh::recomputeNormals () {
     for (unsigned int i = 0; i < vertices.size (); i++)

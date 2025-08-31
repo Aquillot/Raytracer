@@ -196,7 +196,7 @@ Vec3 cameraSpaceToWorldSpace(Vec3 const & pCS) { // pCS : p in Camera Space
     return Vec3( res[0] / res[3] , res[1] / res[3] , res[2] / res[3] );
 }
 Vec3 screen_space_to_worldSpace( float u , float v ) {
-    // u et v sont entre 0 et 1 (0,0 est en haut a gauche de l'ecran)
+    // u and v are between 0 and 1 (0,0 is top left of the screen)
     GLdouble projection[16];
     GLdouble projectionInverse[16];
     glMatrixMode (GL_PROJECTION);

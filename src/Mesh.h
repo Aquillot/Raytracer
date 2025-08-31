@@ -1,13 +1,17 @@
 #ifndef MESH_H
 #define MESH_H
 
-
+#include <algorithm>
 #include <vector>
 #include <string>
 #include "Vec3.h"
 #include "Ray.h"
 #include "Triangle.h"
 #include "Material.h"
+#include "KdTree.h" // AJOUT : Inclure le KD-Tree
+#include "MeshTriangle.h"
+#include "MeshVertex.h"
+
 
 #include <GL/glut.h>
 
@@ -17,48 +21,6 @@
 // -------------------------------------------
 // Basic Mesh class
 // -------------------------------------------
-
-struct MeshVertex {
-    inline MeshVertex () {}
-    inline MeshVertex (const Vec3 & _p, const Vec3 & _n) : position (_p), normal (_n) , u(0) , v(0) {}
-    inline MeshVertex (const MeshVertex & vertex) : position (vertex.position), normal (vertex.normal) , u(vertex.u) , v(vertex.v) {}
-    inline virtual ~MeshVertex () {}
-    inline MeshVertex & operator = (const MeshVertex & vertex) {
-        position = vertex.position;
-        normal = vertex.normal;
-        u = vertex.u;
-        v = vertex.v;
-        return (*this);
-    }
-    // membres :
-    Vec3 position; // une position
-    Vec3 normal; // une normale
-    float u,v; // coordonnees uv
-};
-
-struct MeshTriangle {
-    inline MeshTriangle () {
-        v[0] = v[1] = v[2] = 0;
-    }
-    inline MeshTriangle (const MeshTriangle & t) {
-        v[0] = t.v[0];   v[1] = t.v[1];   v[2] = t.v[2];
-    }
-    inline MeshTriangle (unsigned int v0, unsigned int v1, unsigned int v2) {
-        v[0] = v0;   v[1] = v1;   v[2] = v2;
-    }
-    unsigned int & operator [] (unsigned int iv) { return v[iv]; }
-    unsigned int operator [] (unsigned int iv) const { return v[iv]; }
-    inline virtual ~MeshTriangle () {}
-    inline MeshTriangle & operator = (const MeshTriangle & t) {
-        v[0] = t.v[0];   v[1] = t.v[1];   v[2] = t.v[2];
-        return (*this);
-    }
-    // membres :
-    unsigned int v[3];
-};
-
-
-
 
 class Mesh {
 protected:
@@ -93,6 +55,10 @@ protected:
             triangles_array[3*t + 2] = triangles[t].v[2];
         }
     }
+
+    // Add a KD-Tree member
+    std::unique_ptr<KDTree> kdTree;
+
 public:
     std::vector<MeshVertex> vertices;
     std::vector<MeshTriangle> triangles;
@@ -117,8 +83,15 @@ public:
         build_normals_array();
         build_UVs_array();
         build_triangles_array();
+
+        // ADD : Build the KD-Tree after preparing the data
+        buildKDTree();
     }
 
+    // ADD : Method to build the KD-Tree
+    void buildKDTree() {
+        kdTree = std::make_unique<KDTree>(vertices, triangles);
+    }
 
     void translate( Vec3 const & translation ){
         for( unsigned int v = 0 ; v < vertices.size() ; ++v ) {
@@ -195,26 +168,35 @@ public:
         glNormalPointer (GL_FLOAT, 3*sizeof (float), (GLvoid*)(normalsArray.data()));
         glVertexPointer (3, GL_FLOAT, 3*sizeof (float) , (GLvoid*)(positions_array.data()));
         glDrawElements(GL_TRIANGLES, triangles_array.size(), GL_UNSIGNED_INT, (GLvoid*)(triangles_array.data()));
-
     }
 
-    RayTriangleIntersection intersect( Ray const & ray ) const {
-        // Note :
-        // Creer un objet Triangle pour chaque face
-        // Vous constaterez des problemes de précision
-        // solution : ajouter un facteur d'échelle lors de la création du Triangle : float triangleScaling = 1.000001;
-        RayTriangleIntersection closestIntersection;
-        closestIntersection.t = FLT_MAX;
-        float triangleScaling = 1.000001f;
-        closestIntersection.intersectionExists = false;
-        for(const auto & t : triangles) {
-            Triangle triangle( vertices[t[0]].position * triangleScaling,
-                               vertices[t[1]].position * triangleScaling,
-                               vertices[t[2]].position * triangleScaling );
-            RayTriangleIntersection intersection = triangle.getIntersection(ray);
-            if( intersection.intersectionExists && intersection.t < closestIntersection.t ) {
-                closestIntersection = intersection;
-            }
+    // MODIFICATION : Intersection method updated to use the KD-Tree
+    RayTriangleIntersection intersect(const Ray& ray) const {
+        if (!kdTree) {
+            throw std::runtime_error("Error KD-Tree not built");
+        }
+
+        RayTriangleIntersection closestIntersection = kdTree->intersect(ray, vertices, triangles);
+
+        // Si une intersection est trouvée, interpoler normales et UV
+        if (closestIntersection.intersectionExists) {
+            const MeshTriangle& t = triangles[closestIntersection.tIndex];
+
+            float w0 = closestIntersection.w0;
+            float w1 = closestIntersection.w1;
+            float w2 = closestIntersection.w2;
+
+            closestIntersection.normal = vertices[t[0]].normal * w0 +
+                                         vertices[t[1]].normal * w1 +
+                                         vertices[t[2]].normal * w2;
+            closestIntersection.normal.normalize();
+
+            closestIntersection.u = vertices[t[0]].u * w0 +
+                                    vertices[t[1]].u * w1 +
+                                    vertices[t[2]].u * w2;
+            closestIntersection.v = vertices[t[0]].v * w0 +
+                                    vertices[t[1]].v * w1 +
+                                    vertices[t[2]].v * w2;
         }
         return closestIntersection;
     }

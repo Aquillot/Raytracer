@@ -11,6 +11,8 @@ struct RayTriangleIntersection{
     unsigned int tIndex;
     Vec3 intersection;
     Vec3 normal;
+    float u;
+    float v;
 };
 
 class Triangle {
@@ -46,19 +48,16 @@ public:
         return result;
     }
     float distanceToSupportPlane( Vec3 const & p ) const { return sqrt( squareDistanceToSupportPlane(p) ); }
-    bool isParallelTo( Line const & L ) const {
-        bool result;
-        //TODO completer
-        return result;
+    bool isParallelTo(Line const &L) const {
+        Vec3 d = L.direction();
+        float denom = Vec3::dot(m_normal, d);
+        return std::abs(denom) < 1e-6; // Si le dénominateur est proche de zéro, la ligne est parallèle
     }
     Vec3 getIntersectionPointWithSupportPlane( Line const & L ) const {
         // you should check first that the line is not parallel to the plane!
         Vec3 result;
         Vec3 d = L.direction();Vec3 o = L.origin();
         float denom = Vec3::dot(m_normal, d);
-        if (std::abs(denom) < 1e-6) {
-            throw std::runtime_error("La ligne est parallèle au plan !");
-        }
         float t = Vec3::dot(m_c[0] - o, m_normal) / denom;
         result = o + t * d; // Point d'intersection
         return result;
@@ -75,10 +74,6 @@ public:
         float d21 = Vec3::dot(v2, v1);
 
         float denomBary = d00 * d11 - d01 * d01;
-        if (std::abs(denomBary) < 1e-6) {
-            throw std::runtime_error("Triangle dégénéré !");
-        }
-
         u1 = (d11 * d20 - d01 * d21) / denomBary; // v (barycentrique)
         u2 = (d00 * d21 - d01 * d20) / denomBary; // w (barycentrique)
         u0 = 1.0f - u1 - u2;                     // u (barycentrique)
@@ -89,33 +84,24 @@ public:
         RayTriangleIntersection result;
         result.intersectionExists = false;
 
-        // Étape 1 : Vérifier que le rayon n'est pas parallèle au plan
         Vec3 d = ray.direction();
         Vec3 p = ray.origin();
-        float denom = Vec3::dot(m_normal, d);
-        if (std::abs(denom) < 1e-6) return result;
+        // 1) check that the ray is not parallel to the triangle:
+        Line rayLine(p, d);
+        if (isParallelTo(rayLine)) return result;
 
-        // Étape 2 : Obtenir le point d'intersection avec le plan
         Vec3 intersection;
-        try {
-            Line rayLine(p, d);
-            intersection = getIntersectionPointWithSupportPlane(rayLine);
-        } catch (...) {
-            return result; // La ligne est parallèle au plan
-        }
+        intersection = getIntersectionPointWithSupportPlane(rayLine);
 
-        // Étape 3 : Calculer les coordonnées barycentriques
+        // 3) check that the intersection point is inside the triangle:
+        // CONVENTION: compute u,v such that p = w0*c0 + w1*c1 + w2*c2, check that 0 <= w0,w1,w2 <= 1
         float w0, w1, w2;
-        try {
-            computeBarycentricCoordinates(intersection, w0, w1, w2);
-        } catch (...) {
-            return result; // Triangle dégénéré
-        }
+        computeBarycentricCoordinates(intersection, w0, w1, w2);
 
-        // Étape 4 : Vérifier si les coordonnées barycentriques sont valides
         if (w0 >= 0.0f && w1 >= 0.0f && w2 >= 0.0f) {
+            // 4) Finally, if all conditions were met, then there is an intersection! :
             result.intersectionExists = true;
-            result.t = Vec3::dot(m_c[0] - p, m_normal) / denom;
+            result.t = Vec3::dot(m_c[0] - ray.origin(), m_normal) / Vec3::dot(m_normal, ray.direction());
             result.w0 = w0;
             result.w1 = w1;
             result.w2 = w2;

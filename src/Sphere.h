@@ -9,6 +9,7 @@ struct RaySphereIntersection{
     bool intersectionExists;
     float t;
     float theta,phi;
+    float u,v;
     Vec3 intersection;
     Vec3 secondintersection;
     Vec3 normal;
@@ -83,59 +84,88 @@ public:
 
 
     RaySphereIntersection intersect(const Ray &ray) const {
-        RaySphereIntersection intersection;
-        intersection.intersectionExists = false; // Initialisation par défaut
+    RaySphereIntersection intersection;
+    intersection.intersectionExists = false; // Initialisation par défaut
 
-        Vec3 d = ray.direction();
-        Vec3 o = ray.origin();
-        Vec3 center = m_center;
-        float r = m_radius;
-        Vec3 oc = o - center;
-        float a = Vec3::dot(d, d);
-        float b = 2.0f * Vec3::dot(d, oc);
-        float c = Vec3::dot(oc, oc) - r * r;
+    Vec3 d = ray.direction();
+    Vec3 o = ray.origin();
+    Vec3 center = m_center;
+    float r = m_radius;
+    Vec3 oc = o - center;
 
-        float discriminant = b * b - 4 * a * c;
+    float a = Vec3::dot(d, d);
+    float b = 2.0f * Vec3::dot(d, oc);
+    float c = Vec3::dot(oc, oc) - r * r;
 
-        if (discriminant < 0) {
-            return intersection;  // Pas d'intersection
-        }
+    float discriminant = b * b - 4 * a * c;
 
-        float sqrtDiscriminant = sqrt(discriminant);
-        float t0 = (-b - sqrtDiscriminant) / (2.0f * a);
-        float t1 = (-b + sqrtDiscriminant) / (2.0f * a);
+    if (discriminant < 0) {
+        return intersection;  // Pas d'intersection
+    }
 
-        if (t0 > 0.0f && t1 > 0.0f) {
-            intersection.intersectionExists = true;
-            if (t0 < t1) {
-                intersection.t = t0;
-                intersection.intersection = ray.origin() + ray.direction() * t0;
-                intersection.secondintersection = ray.origin() + ray.direction() * t1;
-            } else {
-                intersection.t = t1;
-                intersection.intersection = ray.origin() + ray.direction() * t1;
-                intersection.secondintersection = ray.origin() + ray.direction() * t0;
-            }
-            intersection.normal = (intersection.intersection - center);
-            intersection.normal.normalize();
-        } else if (t1 > 0.0f) {
-            intersection.intersectionExists = true;
-            intersection.t = t1;
-            intersection.intersection = ray.origin() + ray.direction() * t1;
-            intersection.normal = (intersection.intersection - center);
-            intersection.normal.normalize();
-        } else if (t0 > 0.0f) {
-            intersection.intersectionExists = true;
+    float sqrtDiscriminant = sqrt(discriminant);
+    float t0 = (-b - sqrtDiscriminant) / (2.0f * a);
+    float t1 = (-b + sqrtDiscriminant) / (2.0f * a);
+
+    if (t0 > 0.0f && t1 > 0.0f) {
+        intersection.intersectionExists = true;
+        if (t0 < t1) {
             intersection.t = t0;
             intersection.intersection = ray.origin() + ray.direction() * t0;
-            intersection.normal = (intersection.intersection - center);
-            intersection.normal.normalize();
+            intersection.secondintersection = ray.origin() + ray.direction() * t1;
         } else {
-            intersection.intersectionExists = false;
+            intersection.t = t1;
+            intersection.intersection = ray.origin() + ray.direction() * t1;
+            intersection.secondintersection = ray.origin() + ray.direction() * t0;
         }
+        intersection.normal = (intersection.intersection - center);
+        intersection.normal.normalize();
 
-        return intersection;  // Intersection trouvée ou non
+        // Calcul des coordonnées UV
+        Vec3 p = intersection.intersection - center;
+        p.normalize();
+        float theta = atan2(p[2], p[0]);  // Longitude
+        float phi = asin(p[1]);           // Latitude
+        intersection.u = (theta + M_PI) / (2 * M_PI);  // Normalisation u dans [0, 1]
+        intersection.v = (phi + M_PI / 2) / M_PI;      // Normalisation v dans [0, 1]
+
+    } else if (t1 > 0.0f) {
+        intersection.intersectionExists = true;
+        intersection.t = t1;
+        intersection.intersection = ray.origin() + ray.direction() * t1;
+        intersection.normal = (intersection.intersection - center);
+        intersection.normal.normalize();
+
+        // Calcul des coordonnées UV
+        Vec3 p = intersection.intersection - center;
+        p.normalize();
+        float theta = atan2(p[2], p[0]);  // Longitude
+        float phi = asin(p[1]);           // Latitude
+        intersection.u = (theta + M_PI) / (2 * M_PI);  // Normalisation u dans [0, 1]
+        intersection.v = (phi + M_PI / 2) / M_PI;      // Normalisation v dans [0, 1]
+
+    } else if (t0 > 0.0f) {
+        intersection.intersectionExists = true;
+        intersection.t = t0;
+        intersection.intersection = ray.origin() + ray.direction() * t0;
+        intersection.normal = (intersection.intersection - center);
+        intersection.normal.normalize();
+
+        // Calcul des coordonnées UV
+        Vec3 p = intersection.intersection - center;
+        p.normalize();
+        float theta = atan2(p[2], p[0]);  // Longitude
+        float phi = asin(p[1]);           // Latitude
+        intersection.u = (theta + M_PI) / (2 * M_PI);  // Normalisation u dans [0, 1]
+        intersection.v = (phi + M_PI / 2) / M_PI;      // Normalisation v dans [0, 1]
+
+    } else {
+        intersection.intersectionExists = false;
     }
+
+    return intersection;  // Intersection trouvée ou non
+    }
+
 
 };
 #endif

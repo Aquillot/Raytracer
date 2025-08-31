@@ -1,14 +1,3 @@
-# Makefile pour un unique ex�cutable
-
-# liste des variables � renseigner
-#   CIBLE : nom du programme ( $(CIBLE).c doit contenir main() )
-#   SRCS : ensemble des fichiers sources 
-#   LIBS : liste des biblioth�ques utiles � l'�dition des liens 
-#          (format : -lnom1 -lnom2 ...) 
-#   PREFIX : chemin de la hi�rarchie 
-#
-# NE PAS OUBLIER D'AJOUTER LA LISTE DES DEPENDANCES A LA FIN DU FICHIER
-
 CIBLE = main
 SRCS =  src/Camera.cpp main.cpp src/Trackball.cpp src/imageLoader.cpp src/Mesh.cpp 
 LIBS =  -lglut -lGLU -lGL -lm -lpthread 
