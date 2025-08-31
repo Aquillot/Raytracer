@@ -1,7 +1,7 @@
 # Ray Tracing Project
 
 ## Description
-This project implements a basic ray tracing engine in C++. It includes various geometric shapes such as spheres and squares and supports different materials like mirrors and glass. The project also includes lighting models and shadows. 
+This project implements a basic ray tracing engine in C++. It includes various geometric shapes such as spheres, squares and some more complex like meshes (loaded from .off files) and supports different materials like mirrors and glass. The project also includes lighting models and shadows. 
 You can find more explanation and details thanks to both of my reports (available in French only):
 - [PROJET_HAI719I_Hugo-Vaillant_Phase-1-2.pdf](./PROJET_HAI719I_Hugo-Vaillant_Phase-1-2.pdf)
 - [PROJET_HAI719I_Hugo-Vaillant_Phase-3-4.pdf](./PROJET_HAI719I_Hugo-Vaillant_Phase-3-4.pdf)
